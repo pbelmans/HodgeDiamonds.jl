@@ -283,6 +283,25 @@ const R, x, y = hodge_ring()
     @test cyclic_cover(6, 2, 3) == fano_threefold(1, 1)
   end
 
+  @testset "complete intersections in products of projective spaces" begin
+    @test complete_intersection_product_projective_spaces([1, 1], [[2, 2]]) == curve(1)
+    tetraquadric = complete_intersection_product_projective_spaces(fill(1, 4), [fill(2, 4)])
+    @test tetraquadric[1, 1] == 4
+    @test tetraquadric[2, 1] == 68
+    @test all(
+      complete_intersection_product_projective_spaces([n + 1], [[d]]) == hypersurface(d, n)
+      for n in 0:4, d in 1:4
+    )
+    @test complete_intersection_product_projective_spaces([1, 2], Vector{Int}[]) ==
+      Pn(1) * Pn(2)
+    @test_throws ArgumentError complete_intersection_product_projective_spaces(
+      [1, 2], [[3, 0]]
+    )
+    @test_throws ArgumentError complete_intersection_product_projective_spaces(
+      [1, 2], [[3]]
+    )
+  end
+
   @testset "complete intersections in Grassmannians" begin
     # Gr(1, n) is a projective space
     @test all(
