@@ -1,4 +1,4 @@
-# ── complete intersections in Grassmannians ──────────────────────────────────────
+# ── ample complete intersections by localisation ─────────────────────────────────
 #
 # Let Z ⊂ X be the zero locus of a general section of an ample bundle E on a smooth
 # projective X. Sommese's Lefschetz theorem gives H^i(X) ≅ H^i(Z) for i < dim Z as Hodge
@@ -16,6 +16,107 @@
 # evaluates it as a sum over the k-subsets of {1,…,n}. Every character in sight is a
 # monomial in the torus weights, which is what keeps this elementary: no Schubert calculus,
 # no Borel--Weil--Bott, no Littlewood--Richardson coefficients.
+
+function _ample_complete_intersection(ambient::HodgeDiamond, codimension::Int, genus)
+  m = dimension(ambient) - codimension
+  m >= 0 || throw(ArgumentError("that many hypersurfaces cut out nothing"))
+
+  numbers = BigInt[
+    if p + q < m
+      ambient[p, q]
+    elseif p + q > m
+      ambient[m - p, m - q]
+    else
+      BigInt(0)
+    end for p in 0:m, q in 0:m
+  ]
+  for p in 0:m
+    known = sum((-1)^q * numbers[p + 1, q + 1] for q in 0:m)
+    value = numerator(coeff(genus, p))
+    numbers[p + 1, m - p + 1] = (-1)^(m - p) * (value - known)
+  end
+  return HodgeDiamond(numbers; from_variety=true)
+end
+
+function _chi_y_product_projective_spaces(
+  dimensions::Vector{Int}, multidegrees::Vector{Vector{Int}}, value
+)
+  ambient_dimension = sum(dimensions)
+  L, t = laurent_series_field(QQ, 2ambient_dimension + 4, :t)
+  s = 1 + t
+  character(e) = e >= 0 ? s^e : inv(s^(-e))
+  hodge(c) = (1 + value * c) * inv(1 - c)
+  koszul(c) = (1 - c) * inv(1 + value * c)
+
+  fixed_points = Iterators.product((1:(n + 1) for n in dimensions)...)
+  total = sum(fixed_points; init=zero(L)) do fixed_point
+    cotangent = prod(
+      (
+        hodge(character(i - j)) for
+        (n, i) in zip(dimensions, fixed_point) for j in 1:(n + 1) if j != i
+      );
+      init=one(L),
+    )
+    normal = prod(
+      (
+        koszul(character(sum(degree * i for (degree, i) in zip(d, fixed_point)))) for
+        d in multidegrees
+      );
+      init=one(L),
+    )
+    cotangent * normal
+  end
+
+  precision(total) > 0 || error("the poles at the identity swallowed the precision")
+  return coeff(total, 0)
+end
+
+"""
+    complete_intersection_product_projective_spaces(dimensions, multidegrees)
+
+Hodge diamond of a smooth ample complete intersection in a product of projective spaces.
+
+Each entry of multidegrees is the multidegree of one equation. Every entry must be
+positive, so all defining line bundles are ample. Sommese's Lefschetz theorem and the
+chi-y genus computed by equivariant localisation determine the diamond without equations
+or assumptions on ranks in long exact sequences.
+
+Zero entries are rejected: the smooth family still has constant Hodge numbers, but weak
+Lefschetz and the chi-y genus alone no longer determine them.
+"""
+function complete_intersection_product_projective_spaces(dimensions, multidegrees)
+  ns = collect(Int, dimensions)
+  isempty(ns) && throw(ArgumentError("need at least one projective-space factor"))
+  all(>=(0), ns) || throw(ArgumentError("dimensions need to be non-negative"))
+
+  degrees = [collect(Int, d) for d in multidegrees]
+  all(length(d) == length(ns) for d in degrees) ||
+    throw(ArgumentError("every multidegree needs one entry per projective-space factor"))
+  all(>(0), Iterators.flatten(degrees)) || throw(
+    ArgumentError("multidegrees need to be positive (the defining bundles must be ample)")
+  )
+  length(degrees) <= sum(ns) ||
+    throw(ArgumentError("that many hypersurfaces cut out nothing"))
+
+  ambient = prod((Pn(n) for n in ns); init=point())
+  isempty(degrees) && return ambient
+  m = sum(ns) - length(degrees)
+  nodes = QQ.(0:m)
+  genus = interpolate(
+    polynomial_ring(QQ, :y)[1],
+    nodes,
+    [_chi_y_product_projective_spaces(ns, degrees, value) for value in nodes],
+  )
+  result = _ample_complete_intersection(ambient, length(degrees), genus)
+
+  factors = [Symbol("ℙ", _superscript(n)) for n in ns]
+  ambient_notation = foldl((a, b) -> Expr(:call, :×, a, b), factors)
+  cuts = [Expr(:tuple, d...) for d in degrees]
+  cut_notation = length(cuts) == 1 ? Expr(:call, :X, only(cuts)) : Expr(:call, :X, cuts...)
+  return named(result; notation=Expr(:call, :⊂, cut_notation, ambient_notation))
+end
+
+# ── complete intersections in Grassmannians ──────────────────────────────────────
 
 """
 The ``\\chi_y``-genus of the zero locus of a general section of ``\\bigoplus_i
