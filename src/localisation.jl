@@ -1,4 +1,4 @@
-# ── complete intersections in Grassmannians ──────────────────────────────────────
+# ── ample complete intersections by localisation ─────────────────────────────────
 #
 # Let Z ⊂ X be the zero locus of a general section of an ample bundle E on a smooth
 # projective X. Sommese's Lefschetz theorem gives H^i(X) ≅ H^i(Z) for i < dim Z as Hodge
@@ -16,6 +16,147 @@
 # evaluates it as a sum over the k-subsets of {1,…,n}. Every character in sight is a
 # monomial in the torus weights, which is what keeps this elementary: no Schubert calculus,
 # no Borel--Weil--Bott, no Littlewood--Richardson coefficients.
+
+function _ample_complete_intersection(ambient::HodgeDiamond, codimension::Int, genus)
+  m = dimension(ambient) - codimension
+  m >= 0 || throw(ArgumentError("that many hypersurfaces cut out nothing"))
+
+  numbers = BigInt[
+    if p + q < m
+      ambient[p, q]
+    elseif p + q > m
+      ambient[m - p, m - q]
+    else
+      BigInt(0)
+    end for p in 0:m, q in 0:m
+  ]
+  for p in 0:m
+    known = sum((-1)^q * numbers[p + 1, q + 1] for q in 0:m)
+    value = numerator(coeff(genus, p))
+    numbers[p + 1, m - p + 1] = (-1)^(m - p) * (value - known)
+  end
+  return HodgeDiamond(numbers; from_variety=true)
+end
+
+function _chi_y_partial_flag_variety(dynkin_type, vertices, weights, value)
+  rank = Semisimple.rank(dynkin_type)
+  root_system = Semisimple.RootSystem(dynkin_type)
+  omitted = setdiff(1:rank, vertices)
+  cotangent_roots = [
+    root for root in Semisimple.positive_roots(root_system) if
+    any(Semisimple.coefficients(root)[i] != 0 for i in omitted)
+  ]
+  fixed_points = Semisimple.right_coset_reps(Semisimple.weyl_group(dynkin_type), vertices)
+
+  # Multiplication by det(Cartan) puts every weight in the root lattice. The height
+  # functional is regular on roots, so it defines a one-parameter subgroup with isolated
+  # fixed points. Scaling every character by the same integer does not change the index.
+  cartan = matrix(ZZ, Matrix(Semisimple.cartan_matrix(dynkin_type)))
+  scale = Int(abs(det(cartan)))
+
+  ambient_dimension = length(cotangent_roots)
+  L, t = laurent_series_field(QQ, 2ambient_dimension + 4, :t)
+  s = 1 + t
+  character(e) = e >= 0 ? s^e : inv(s^(-e))
+  hodge(c) = (1 + value * c) * inv(1 - c)
+  koszul(c) = (1 - c) * inv(1 + value * c)
+
+  total = sum(fixed_points; init=zero(L)) do representative
+    action = inv(representative)
+    cotangent = prod(
+      (
+        hodge(character(scale * Semisimple.height(root * action))) for
+        root in cotangent_roots
+      );
+      init=one(L),
+    )
+    normal = prod(
+      (
+        koszul(
+          character(
+            Semisimple.height(Semisimple.RootSpaceElem(scale * (weight * action)))
+          ),
+        ) for weight in weights
+      );
+      init=one(L),
+    )
+    cotangent * normal
+  end
+
+  precision(total) > 0 || error("the poles at the identity swallowed the precision")
+  return coeff(total, 0)
+end
+
+"""
+    complete_intersection_partial_flag_variety(dynkin, vertices, highest_weights)
+
+Hodge diamond of a smooth ample divisor complete intersection in a partial flag variety.
+
+The ambient variety uses the same Dynkin label and Levi vertices as partial_flag_variety.
+Each defining line bundle is given by its dominant highest-weight coordinates. Coordinates
+on Levi vertices must vanish, and those on omitted vertices must be positive. For Picard
+rank one, positive integers can be given directly.
+
+Sommese's weak Lefschetz theorem determines every Hodge number away from the middle row.
+Equivariant localisation computes the chi-y genus and hence the remaining middle entries.
+This avoids any assumption about ranks of maps in long exact sequences.
+"""
+function complete_intersection_partial_flag_variety(
+  dynkin::AbstractString, vertices, highest_weights
+)
+  dynkin_value = parse_dynkin(dynkin)
+  dynkin_type = typeof(dynkin_value)
+  rank = Semisimple.rank(dynkin_type)
+  levi = sort!(unique!(collect(Int, vertices)))
+  all(i -> 1 <= i <= rank, levi) ||
+    throw(ArgumentError("parabolic vertices need to lie between 1 and $rank"))
+  omitted = setdiff(1:rank, levi)
+
+  raw_weights = collect(highest_weights)
+  coordinates = if length(omitted) == 1 && all(d -> d isa Integer, raw_weights)
+    [
+      [i == only(omitted) ? Int(degree) : 0 for i in 1:rank] for
+      degree in raw_weights
+    ]
+  else
+    [collect(Int, weight) for weight in raw_weights]
+  end
+  all(length(weight) == rank for weight in coordinates) ||
+    throw(ArgumentError("every highest weight needs one coordinate per Dynkin vertex"))
+  all(all(weight[i] == 0 for i in levi) for weight in coordinates) || throw(
+    ArgumentError("highest weights of line bundles on G/P must vanish on Levi vertices")
+  )
+  all(all(weight[i] > 0 for i in omitted) for weight in coordinates) || throw(
+    ArgumentError("highest weights need to be positive on every omitted vertex")
+  )
+
+  ambient = partial_flag_variety(dynkin, levi)
+  isempty(coordinates) && return ambient
+  length(coordinates) <= dimension(ambient) ||
+    throw(ArgumentError("that many hypersurfaces cut out nothing"))
+  weights = [Semisimple.WeightLatticeElem(dynkin_type, weight) for weight in coordinates]
+
+  m = dimension(ambient) - length(weights)
+  nodes = QQ.(0:m)
+  genus = interpolate(
+    polynomial_ring(QQ, :y)[1],
+    nodes,
+    [
+      _chi_y_partial_flag_variety(dynkin_type, levi, weights, value) for
+      value in nodes
+    ],
+  )
+  result = _ample_complete_intersection(ambient, length(weights), genus)
+  cuts = [Expr(:tuple, weight...) for weight in coordinates]
+  cut_notation =
+    length(cuts) == 1 ? Expr(:call, :X, only(cuts)) : Expr(:call, :X, cuts...)
+  return named(
+    result;
+    notation=Expr(:call, :⊂, cut_notation, Expr(:call, :/, Symbol(dynkin), :P)),
+  )
+end
+
+# ── complete intersections in Grassmannians ──────────────────────────────────────
 
 """
 The ``\\chi_y``-genus of the zero locus of a general section of ``\\bigoplus_i

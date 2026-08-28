@@ -283,6 +283,33 @@ const R, x, y = hodge_ring()
     @test cyclic_cover(6, 2, 3) == fano_threefold(1, 1)
   end
 
+  @testset "ample complete intersections in partial flag varieties" begin
+    # A_n/P_1 is projective space.
+    @test all(
+      complete_intersection_partial_flag_variety("A5", [2, 3, 4, 5], degrees) ==
+      complete_intersection(degrees, 5 - length(degrees)) for
+      degrees in ([1], [2], [3], [2, 2], [3, 2, 1])
+    )
+    # Compare the general root-system localisation with the specialised Grassmannian one.
+    @test all(
+      complete_intersection_partial_flag_variety("A5", [1, 3, 4, 5], degrees) ==
+      complete_intersection_grassmannian(2, 6, degrees) for
+      degrees in ([1], [2], [3], [2, 2], [2, 1, 1])
+    )
+    @test complete_intersection_partial_flag_variety("A2", Int[], [[1, 1]]) ==
+      surface(0, 0, 4)
+    @test complete_intersection_partial_flag_variety("A2", Int[], [[2, 2]]) == K3()
+    @test_throws ArgumentError complete_intersection_partial_flag_variety(
+      "A3", [2, 3], [[1, 1, 0]]
+    )
+    @test_throws ArgumentError complete_intersection_partial_flag_variety(
+      "A3", [2, 3], [0]
+    )
+    @test_throws ArgumentError complete_intersection_partial_flag_variety(
+      "A3", [2, 3], [[1, 0]]
+    )
+  end
+
   @testset "complete intersections in Grassmannians" begin
     # Gr(1, n) is a projective space
     @test all(
