@@ -81,6 +81,7 @@ export 𝕃, ℙ, χ, χ_top, χ_y
 export Pn, abelian, curve, jacobian, kummer_resolution, lefschetz, point, surface, symn
 export K3, bielliptic, enriques, hopf, inoue, kodaira_primary, kodaira_secondary, ruled
 export complete_intersection,
+  complete_intersection_partial_flag_variety,
   complete_intersection_grassmannian,
   cyclic_cover,
   hypersurface,

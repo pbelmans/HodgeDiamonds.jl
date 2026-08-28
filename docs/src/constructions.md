@@ -14,6 +14,7 @@ hypersurface
 weighted_hypersurface
 cyclic_cover
 complete_intersection
+complete_intersection_partial_flag_variety
 complete_intersection_grassmannian
 ```
 
