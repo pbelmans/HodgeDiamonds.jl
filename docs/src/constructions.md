@@ -27,6 +27,7 @@ normal fan.
 ```@docs
 ToricFanData
 toric_variety
+toric_complete_intersection
 ```
 
 ## Curves and moduli spaces of sheaves on them
