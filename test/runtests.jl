@@ -283,6 +283,25 @@ const R, x, y = hodge_ring()
     @test cyclic_cover(6, 2, 3) == fano_threefold(1, 1)
   end
 
+  @testset "toric varieties" begin
+    projective_plane_rays = [1 0; 0 1; -1 -1]
+    projective_plane_cones = [[1, 2], [2, 3], [1, 3]]
+    @test toric_variety(projective_plane_rays, projective_plane_cones) == Pn(2)
+    @test toric_variety(ToricFanData(projective_plane_rays, projective_plane_cones)) ==
+      Pn(2)
+    @test toric_variety([[1], [-1]], [[1], [2]]) == Pn(1)
+
+    product_rays = [1 0; -1 0; 0 1; 0 -1]
+    product_cones = [[1, 3], [3, 2], [2, 4], [4, 1]]
+    @test toric_variety(product_rays, product_cones) == Pn(1)^2
+
+    @test_throws ArgumentError ToricFanData([[1, 0], [0, 1]], [[1, 2]])
+    @test_throws ArgumentError ToricFanData(
+      [1 0; 0 1; -1 -2], [[1, 2], [2, 3], [1, 3]]
+    )
+    @test_throws ArgumentError ToricFanData([[2], [-1]], [[1], [2]])
+  end
+
   @testset "complete intersections in Grassmannians" begin
     # Gr(1, n) is a projective space
     @test all(

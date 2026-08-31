@@ -17,6 +17,18 @@ complete_intersection
 complete_intersection_grassmannian
 ```
 
+## Toric varieties
+
+The portable API takes primitive rays and maximal cones with 1-based ray indices. When
+Oscar is loaded, the same function also accepts an Oscar `PolyhedralFan`,
+`NormalToricVariety`, or full-dimensional lattice polytope; the polytope input uses its
+normal fan.
+
+```@docs
+ToricFanData
+toric_variety
+```
+
 ## Curves and moduli spaces of sheaves on them
 
 ```@docs
