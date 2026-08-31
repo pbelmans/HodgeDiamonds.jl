@@ -334,6 +334,39 @@ const R, x, y = hodge_ring()
     @test_throws ArgumentError complete_intersection_grassmannian(2, 5, fill(1, 7))
   end
 
+  @testset "ample toric complete intersections" begin
+    for n in 1:5
+      rays = vcat(
+        [i == j ? 1 : 0 for i in 1:n, j in 1:n],
+        -ones(Int, 1, n),
+      )
+      cones = [[j for j in 1:(n + 1) if j != i] for i in 1:(n + 1)]
+      hyperplane = [zeros(Int, n); 1]
+      for degrees in ([1], [2], [3], [2, 2], [3, 2])
+        length(degrees) <= n || continue
+        divisors = [degree .* hyperplane for degree in degrees]
+        @test toric_complete_intersection(rays, cones, divisors) ==
+          complete_intersection(degrees, n - length(degrees))
+      end
+    end
+
+    product_rays = [1 0; -1 0; 0 1; 0 -1]
+    product_cones = [[1, 3], [3, 2], [2, 4], [4, 1]]
+    for (a, b) in ((1, 1), (2, 2), (2, 3), (3, 4))
+      @test toric_complete_intersection(
+        product_rays, product_cones, [[0, a, 0, b]]
+      ) == curve((a - 1) * (b - 1))
+    end
+    @test toric_complete_intersection(product_rays, product_cones, []) ==
+      toric_variety(product_rays, product_cones)
+    @test_throws ArgumentError toric_complete_intersection(
+      product_rays, product_cones, [[0, 0, 0, 0]]
+    )
+    @test_throws ArgumentError toric_complete_intersection(
+      product_rays, product_cones, [[0, 1, 0, 1], [0, 1, 0, 1], [0, 1, 0, 1]]
+    )
+  end
+
   @testset "blowups and bundles" begin
     @test blowup(Pn(2), 6 * point()) == hypersurface(3, 2)
     @test projective_bundle(point(), 3) == Pn(2)

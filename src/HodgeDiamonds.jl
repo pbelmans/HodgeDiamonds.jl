@@ -86,7 +86,7 @@ export complete_intersection,
   cyclic_cover,
   hypersurface,
   weighted_hypersurface
-export ToricFanData, toric_variety
+export ToricFanData, toric_complete_intersection, toric_variety
 export fano_threefold,
   fano_variety_intersection_quadrics_even,
   fano_variety_intersection_quadrics_odd,
