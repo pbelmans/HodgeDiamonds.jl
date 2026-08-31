@@ -44,6 +44,7 @@ hodge_ring() = (R, x, y)
 include("internals.jl")
 include("diamond.jl")
 include("hochschild.jl")
+include("toric.jl")
 include("varieties.jl")
 include("homogeneous.jl")
 include("localisation.jl")
@@ -85,6 +86,7 @@ export complete_intersection,
   cyclic_cover,
   hypersurface,
   weighted_hypersurface
+export ToricFanData, toric_variety
 export fano_threefold,
   fano_variety_intersection_quadrics_even,
   fano_variety_intersection_quadrics_odd,
